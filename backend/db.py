@@ -101,9 +101,12 @@ class User(Base):
     lng = Column(Float, nullable=True)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    # Patient trial: set on first auth success (login/register); UTC end of window.
+    trial_ends_at = Column(DateTime, nullable=True)
 
     subscriptions = relationship("Subscription", back_populates="user", lazy="selectin")
     orders = relationship("Order", back_populates="patient", foreign_keys="Order.patient_id", lazy="selectin")
+    refresh_sessions = relationship("RefreshSession", back_populates="user", lazy="selectin")
 
 
 class Lab(Base):
@@ -122,6 +125,8 @@ class Lab(Base):
     email = Column(String(255), nullable=True)
     home_collection = Column(Boolean, default=False)
     home_fee = Column(Float, default=199.0)
+    # Per-booking lab charge (INR) shown at checkout with platform fee.
+    booking_lab_fee_inr = Column(Float, nullable=False, default=0.0)
     is_verified = Column(Boolean, default=False)
     rating = Column(Float, default=0.0)
     total_orders = Column(Integer, default=0)
@@ -173,6 +178,13 @@ class Order(Base):
     lng = Column(Float, nullable=True)
     notes = Column(Text, nullable=True)
     home_fee = Column(Float, default=0.0)
+    # Booking checkout (two logical line items; single Razorpay order amount = sum in paise).
+    platform_fee_inr = Column(Float, nullable=False, default=0.0)
+    lab_fee_inr = Column(Float, nullable=False, default=0.0)
+    currency = Column(String(10), nullable=False, default="INR")
+    payment_status = Column(String(20), nullable=False, default="pending")  # pending | paid | failed
+    razorpay_order_id = Column(String(255), nullable=True, index=True)
+    booking_payment_id = Column(String(255), nullable=True)
     collected_at = Column(DateTime, nullable=True)
     completed_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -202,6 +214,34 @@ class Report(Base):
     order = relationship("Order", back_populates="report")
     biomarkers = relationship("Biomarker", back_populates="report", lazy="selectin")
     insights = relationship("Insight", back_populates="report", lazy="selectin", order_by="Insight.sort_order")
+
+
+class RefreshSession(Base):
+    __tablename__ = "refresh_sessions"
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    token_hash = Column(String(64), nullable=False, unique=True, index=True)
+    expires_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    revoked_at = Column(DateTime, nullable=True)
+    ip = Column(String(45), nullable=True)
+    user_agent = Column(String(512), nullable=True)
+
+    user = relationship("User", back_populates="refresh_sessions")
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    actor_user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    action = Column(String(120), nullable=False, index=True)
+    target_type = Column(String(80), nullable=True)
+    target_id = Column(String(80), nullable=True)
+    ip = Column(String(45), nullable=True)
+    user_agent = Column(String(512), nullable=True)
+    before_json = Column(JSON, nullable=True)
+    after_json = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
 
 class Biomarker(Base):

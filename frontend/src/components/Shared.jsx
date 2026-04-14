@@ -61,7 +61,7 @@ export function Navbar() {
     { label: "For Labs", to: "/lab-info" },
   ];
 
-  const dashPath = user?.role === "lab" ? "/lab" : "/dashboard";
+  const dashPath = user?.role === "lab" ? "/lab" : user?.role === "admin" ? "/admin" : "/dashboard";
 
   return (
     <nav className="prana-header fixed top-0 left-0 right-0 z-50 backdrop-blur-xl border-b" style={{ borderColor: "rgba(255,255,255,0.16)" }}>
@@ -76,7 +76,7 @@ export function Navbar() {
           {isAuthenticated ? (
             <>
               <button type="button" onClick={() => navigate(dashPath)} className="hidden md:inline-flex text-sm px-4 py-2 border font-semibold transition-all prana-btn-outline" style={{ color: "var(--milk)", borderColor: "var(--plum-light)" }}>Dashboard</button>
-              <button type="button" onClick={() => { logout(); navigate("/"); }} className="text-sm font-medium px-3 py-2 rounded-lg transition-colors hover:bg-white/10" style={{ color: "var(--milk)" }}>Logout</button>
+              <button type="button" onClick={() => { void logout().then(() => navigate("/")); }} className="text-sm font-medium px-3 py-2 rounded-lg transition-colors hover:bg-white/10" style={{ color: "var(--milk)" }}>Logout</button>
             </>
           ) : (
             <>
@@ -209,6 +209,7 @@ export function Select({ label, children, className = "", ...props }) {
 function navLinkActive(to, pathname) {
   if (to === "/dashboard") return pathname === "/dashboard";
   if (to === "/subscribe") return pathname === "/subscribe";
+  if (to === "/admin") return pathname === "/admin" || pathname.startsWith("/admin/");
   if (to === "/lab") return pathname === "/lab";
   if (to === "/lab/reports") return pathname === "/lab/reports" || pathname.startsWith("/lab/reports/");
   return pathname === to || pathname.startsWith(`${to}/`);
@@ -223,14 +224,20 @@ export function AppBar() {
   if (!isAuthenticated) return null;
 
   const isLab = user?.role === "lab";
-  const subInactive = !isLab && !subscriptionLoading && (!subscription || subscription.status !== "active");
+  const isAdmin = user?.role === "admin";
+  const inTrial = !!user?.in_trial;
+  const subInactive =
+    !isLab &&
+    !isAdmin &&
+    !subscriptionLoading &&
+    (!subscription || subscription.status !== "active");
 
   const patientLinks = [
     { label: "Dashboard", to: "/dashboard" },
     { label: "Schedule", to: "/schedule" },
     { label: "Reports", to: "/reports" },
     { label: "Orders", to: "/orders" },
-    { label: "Subscription", to: "/subscribe", badge: subInactive },
+    { label: "Subscription", to: "/subscribe", badge: subInactive && !inTrial },
     { label: "Profile", to: "/profile" },
   ];
 
@@ -239,13 +246,15 @@ export function AppBar() {
     { label: "Lab Reports", to: "/lab/reports" },
   ];
 
-  const links = isLab ? labLinks : patientLinks;
+  const adminLinks = [{ label: "Admin", to: "/admin" }];
+
+  const links = isAdmin ? adminLinks : isLab ? labLinks : patientLinks;
 
   return (
     <nav className="prana-header sticky top-0 z-50 border-b backdrop-blur-xl" style={{ borderColor: "rgba(255,255,255,0.16)" }}>
       <div className="max-w-[1180px] mx-auto px-6 h-14 flex items-center justify-between gap-4 prana-header-inner">
         <div className="flex items-center gap-4 min-w-0">
-          <Logo onClick={() => navigate(isLab ? "/lab" : "/dashboard")} />
+          <Logo onClick={() => navigate(isAdmin ? "/admin" : isLab ? "/lab" : "/dashboard")} />
           <div className="hidden md:flex items-center gap-0.5 flex-wrap">
             {links.map(l => {
               const active = navLinkActive(l.to, location.pathname);
@@ -272,7 +281,7 @@ export function AppBar() {
           </span>
           <button
             type="button"
-            onClick={() => { logout(); navigate("/"); }}
+            onClick={() => { void logout().then(() => navigate("/")); }}
             className="px-4 py-2 text-sm font-semibold border transition-all prana-btn-outline"
             style={{ color: "var(--milk)", borderColor: "var(--plum-light)" }}
           >

@@ -123,6 +123,17 @@ export default function OrderDetail() {
               <div className="text-xs font-bold uppercase tracking-wide mb-1" style={{ color: C.textMut }}>Home fee</div>
               <div style={{ color: C.text }}>₹{Number(order.home_fee || 0).toLocaleString("en-IN")}</div>
             </div>
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wide mb-1" style={{ color: C.textMut }}>Payment</div>
+              <div style={{ color: C.text }}>
+                {order.payment_status || "—"}
+                {order.platform_fee_inr != null && (
+                  <span className="block text-xs mt-1" style={{ color: C.textSec }}>
+                    Platform ₹{Number(order.platform_fee_inr).toLocaleString("en-IN")} · Lab ₹{Number(order.lab_fee_inr || 0).toLocaleString("en-IN")}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
         </Card>
 

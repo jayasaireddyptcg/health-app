@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import get_settings
-from db import Subscription, SubStatus
+from db import Subscription, SubStatus, Order
 
 log = logging.getLogger("prana")
 
@@ -153,6 +153,58 @@ def create_razorpay_client():
 
     s = get_settings()
     return razorpay.Client(auth=(s.RAZORPAY_KEY_ID, s.RAZORPAY_KEY_SECRET))
+
+
+def create_razorpay_booking_order(
+    *,
+    amount_paise: int,
+    receipt: str,
+    notes: dict[str, str],
+) -> dict[str, Any]:
+    """
+    One Razorpay Order for the booking; amount is sum of platform + lab (+ home) in paise.
+    Line items are documented in notes (platform_fee_inr, lab_fee_inr, home_fee_inr).
+    """
+    client = create_razorpay_client()
+    return client.order.create(
+        {
+            "amount": amount_paise,
+            "currency": "INR",
+            "receipt": receipt[:40],
+            "notes": {str(k): str(v) for k, v in notes.items()},
+        }
+    )
+
+
+async def apply_order_payment_webhook_event(*, db: AsyncSession, event: dict[str, Any]) -> bool:
+    """
+    Mark internal Order paid when Razorpay sends payment.captured (or order.paid if applicable).
+    Returns True if an order row was updated.
+    """
+    payload = event.get("payload") or {}
+    pay_wrap = payload.get("payment") if isinstance(payload, dict) else None
+    entity = pay_wrap.get("entity") if isinstance(pay_wrap, dict) else None
+    if not isinstance(entity, dict):
+        return False
+    if entity.get("status") != "captured":
+        return False
+
+    rz_order_id = entity.get("order_id")
+    payment_id = entity.get("id")
+    if not rz_order_id:
+        return False
+
+    q = await db.execute(select(Order).where(Order.razorpay_order_id == str(rz_order_id)))
+    order = q.scalar_one_or_none()
+    if not order:
+        return False
+
+    order.payment_status = "paid"
+    if payment_id:
+        order.booking_payment_id = str(payment_id)
+    await db.flush()
+    log.info("Booking payment recorded for order %s", order.order_no)
+    return True
 
 
 def create_razorpay_subscription(*, plan_rzp_id: str, total_count: int = 1) -> dict[str, Any]:

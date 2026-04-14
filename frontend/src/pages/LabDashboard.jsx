@@ -39,6 +39,7 @@ export default function LabDashboard() {
       lat: lab?.lat ?? null,
       lng: lab?.lng ?? null,
       email: lab?.email || "",
+      booking_lab_fee_inr: lab?.booking_lab_fee_inr ?? 0,
     });
     setServicePincodesText((lab?.service_pincodes || []).join(", "));
   }, [lab]);
@@ -52,11 +53,28 @@ export default function LabDashboard() {
   };
 
   const doUpload = async (orderId) => {
-    const file = fileRef.current?.files?.[0]; if (!file) return;
-    setUpl(true); setUpErr(null);
-    try { await reportAPI.upload(orderId, file); setUpd(true); setTimeout(() => { setUpd(false); setSelOrder(null); load(); }, 3000); }
-    catch (e) { setUpErr(e.response?.data?.detail || "Upload failed"); }
-    finally { setUpl(false); }
+    const file = fileRef.current?.files?.[0];
+    if (!file) return;
+    const maxBytes = 20 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      setUpErr("PDF must be 20MB or smaller.");
+      return;
+    }
+    setUpl(true);
+    setUpErr(null);
+    try {
+      await reportAPI.upload(orderId, file);
+      setUpd(true);
+      setTimeout(() => {
+        setUpd(false);
+        setSelOrder(null);
+        load();
+      }, 3000);
+    } catch (e) {
+      setUpErr(e.response?.data?.detail || "Upload failed");
+    } finally {
+      setUpl(false);
+    }
   };
 
   const updateStatus = async (id, status) => { try { await orderAPI.updateStatus(id, { status }); load(); } catch {} };
@@ -237,6 +255,14 @@ export default function LabDashboard() {
                   onChange={(e) => setProfileDraft(prev => ({ ...(prev || {}), email: e.target.value }))}
                   type="email"
                 />
+                <Input
+                  label="Booking lab fee (INR per test)"
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={profileDraft?.booking_lab_fee_inr ?? ""}
+                  onChange={(e) => setProfileDraft(prev => ({ ...(prev || {}), booking_lab_fee_inr: e.target.value === "" ? "" : Number(e.target.value) }))}
+                />
 
                 {saveError && <div className="text-sm p-3 rounded-xl" style={{ background: "rgba(230,57,70,0.06)", color: "#E63946", border: "1px solid rgba(230,57,70,0.15)" }}>{saveError}</div>}
                 <Button
@@ -258,6 +284,10 @@ export default function LabDashboard() {
                         home_collection: profileDraft.home_collection,
                         service_pincodes,
                         email: profileDraft.email || null,
+                        booking_lab_fee_inr:
+                          profileDraft.booking_lab_fee_inr === "" || profileDraft.booking_lab_fee_inr == null
+                            ? null
+                            : Number(profileDraft.booking_lab_fee_inr),
                       };
 
                       // Avoid overwriting coords with null if user didn't select a place again.

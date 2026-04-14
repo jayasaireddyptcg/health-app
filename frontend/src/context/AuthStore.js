@@ -1,10 +1,14 @@
 import { create } from "zustand";
-import { authAPI, subAPI, tokens } from "../services/api";
+import { authAPI, subAPI, tokens, refreshSession } from "../services/api";
+import { clearAppConfigCache } from "../services/appConfig";
+
+/** Dedupe concurrent hydrate (React StrictMode double-invoke). */
+let hydrateInflight = null;
 
 function initialSubscriptionLoading() {
   if (!tokens.get()) return false;
   const u = tokens.getUser();
-  return !!(u && u.role !== "lab");
+  return !!(u && u.role === "patient");
 }
 
 let subscriptionInflight = null;
@@ -17,17 +21,40 @@ const useAuthStore = create((set, get) => ({
   subscription: null,
   subscriptionLoading: initialSubscriptionLoading(),
 
+  /** Restore access from HttpOnly refresh cookie (new tab / expired access). */
+  hydrateSession: async () => {
+    if (tokens.get()) {
+      set({ isAuthenticated: true, user: tokens.getUser() });
+      return true;
+    }
+    if (hydrateInflight) return hydrateInflight;
+    hydrateInflight = (async () => {
+      try {
+        await refreshSession();
+        set({ isAuthenticated: true, user: tokens.getUser() });
+        return true;
+      } catch {
+        tokens.clear();
+        set({ user: null, isAuthenticated: false });
+        return false;
+      } finally {
+        hydrateInflight = null;
+      }
+    })();
+    return hydrateInflight;
+  },
+
   register: async (data) => {
     set({ loading: true, error: null });
     try {
       const { data: res } = await authAPI.register(data);
-      tokens.set(res.access_token, res.refresh_token, res.user);
+      tokens.set(res.access_token, res.user);
       set({
         user: res.user,
         isAuthenticated: true,
         loading: false,
         subscription: null,
-        subscriptionLoading: false,
+        subscriptionLoading: res.user?.role === "patient",
       });
       return res.user;
     } catch (err) {
@@ -41,13 +68,13 @@ const useAuthStore = create((set, get) => ({
     set({ loading: true, error: null });
     try {
       const { data: res } = await authAPI.login({ email, password });
-      tokens.set(res.access_token, res.refresh_token, res.user);
+      tokens.set(res.access_token, res.user);
       set({
         user: res.user,
         isAuthenticated: true,
         loading: false,
         subscription: null,
-        subscriptionLoading: res.user?.role !== "lab",
+        subscriptionLoading: res.user?.role === "patient",
       });
       return res.user;
     } catch (err) {
@@ -57,9 +84,15 @@ const useAuthStore = create((set, get) => ({
     }
   },
 
-  logout: () => {
+  logout: async () => {
     subscriptionInflight = null;
+    try {
+      await authAPI.logout();
+    } catch {
+      /* still clear client */
+    }
     tokens.clear();
+    clearAppConfigCache();
     set({
       user: null,
       isAuthenticated: false,

@@ -44,7 +44,7 @@ function formatPlanRows(plans) {
 
 export default function Subscribe() {
   const nav = useNavigate();
-  const { fetchSubscription } = useAuthStore();
+  const { fetchSubscription, user } = useAuthStore();
   const [plan, setPlan] = useState("annual");
   const [config, setConfig] = useState(null);
   const [configErr, setConfigErr] = useState(null);
@@ -192,6 +192,11 @@ export default function Subscribe() {
       <div className="w-full max-w-lg bg-white rounded-3xl p-10 border" style={{ borderColor: C.border }}>
         <h2 className="font-display text-3xl font-semibold text-center mb-1.5">Choose your <span style={{ color: C.teal }}>plan</span></h2>
         <p className="text-sm text-center mb-6" style={{ color: C.textSec }}>Unlock 105+ biomarker analysis with AI-powered insights</p>
+        {user?.in_trial && (
+          <div className="mb-5 p-3 rounded-xl text-sm text-center" style={{ background: "rgba(10,147,150,0.08)", color: C.textSec, border: "1px solid rgba(10,147,150,0.15)" }}>
+            You&apos;re in your <strong>free trial</strong> — full access to reports and insights. Subscribe anytime to stay covered after trial ends.
+          </div>
+        )}
         {error && <div className="mb-4 p-3 rounded-xl text-sm text-red-700 bg-red-50 border border-red-100">{error}</div>}
         <div className="flex flex-col gap-2.5 mb-6">
           {planRows.map((pl) => (

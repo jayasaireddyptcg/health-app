@@ -13,3 +13,5 @@ pydantic-settings
 google-generativeai
 python-dotenv
 razorpay
+httpx
+pytest

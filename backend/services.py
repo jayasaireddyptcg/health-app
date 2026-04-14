@@ -29,10 +29,14 @@ def verify_pw(plain: str, hashed: str) -> bool:
     return pwd.verify(plain, hashed)
 
 def create_token(user_id: UUID, role: str, token_type: str = "access") -> str:
-    hours = s.TOKEN_EXPIRE_HOURS if token_type == "access" else s.TOKEN_EXPIRE_HOURS * 30
+    if token_type != "access":
+        raise ValueError("Only access JWT is issued; refresh uses HttpOnly cookie sessions.")
+    exp = datetime.utcnow() + timedelta(minutes=s.ACCESS_TOKEN_EXPIRE_MINUTES)
+    role_val = role.value if hasattr(role, "value") else role
     return jwt.encode(
-        {"sub": str(user_id), "role": role, "type": token_type, "exp": datetime.utcnow() + timedelta(hours=hours)},
-        s.SECRET_KEY, algorithm=s.JWT_ALGO,
+        {"sub": str(user_id), "role": role_val, "type": "access", "exp": exp},
+        s.SECRET_KEY,
+        algorithm=s.JWT_ALGO,
     )
 
 def decode_token(token: str) -> dict:
@@ -83,6 +87,7 @@ async def find_nearby_labs(db: AsyncSession, lat: float, lng: float, radius_km: 
                 "address": lab.address, "city": lab.city, "pincode": lab.pincode,
                 "lat": lab.lat, "lng": lab.lng,
                 "home_collection": lab.home_collection, "home_fee": lab.home_fee,
+                "booking_lab_fee_inr": float(getattr(lab, "booking_lab_fee_inr", 0.0) or 0.0),
                 "rating": lab.rating, "total_orders": lab.total_orders,
                 "distance_km": round(d, 2),
             })

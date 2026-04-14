@@ -20,6 +20,7 @@ import LabReportDetail from "./pages/LabReportDetail";
 import Orders from "./pages/Orders";
 import OrderDetail from "./pages/OrderDetail";
 import Profile from "./pages/Profile";
+import AdminDashboard from "./pages/AdminDashboard";
 
 function NotFound() {
   return (
@@ -35,8 +36,22 @@ function NotFound() {
 function ProtectedRoute({ children, role }) {
   const { isAuthenticated, user } = useAuthStore();
   if (!isAuthenticated) return <Navigate to="/auth" replace />;
-  if (role && user?.role !== role && user?.role !== "admin") return <Navigate to="/" replace />;
+  if (user?.role === "admin" && role && role !== "admin") {
+    return <Navigate to="/admin" replace />;
+  }
+  if (role && user?.role !== role) {
+    if (user?.role === "admin") return <Navigate to="/admin" replace />;
+    return <Navigate to="/" replace />;
+  }
   return children;
+}
+
+function SessionHydrate() {
+  const hydrateSession = useAuthStore((s) => s.hydrateSession);
+  useEffect(() => {
+    void hydrateSession();
+  }, [hydrateSession]);
+  return null;
 }
 
 /** Keeps subscription state fresh for patients after cold load (avoids null / inactive flicker). */
@@ -46,7 +61,7 @@ function PatientSubscriptionBootstrap() {
   const fetchSubscription = useAuthStore((s) => s.fetchSubscription);
 
   useEffect(() => {
-    if (!isAuthenticated || !user || user.role === "lab") return;
+    if (!isAuthenticated || !user || user.role !== "patient") return;
     fetchSubscription();
   }, [isAuthenticated, user?.id, user?.role, fetchSubscription]);
 
@@ -59,11 +74,12 @@ function AppRoutes() {
   const { isAuthenticated } = useAuthStore();
   const location = useLocation();
   const isMarketing = MARKETING_PATHS.includes(location.pathname);
-  const isMinimal = ["/auth", "/subscribe"].includes(location.pathname);
+  const isMinimal = ["/auth", "/subscribe", "/admin"].includes(location.pathname);
 
   return (
     <>
       <ScrollEffects />
+      <SessionHydrate />
       <PatientSubscriptionBootstrap />
       {isMarketing && <Navbar />}
       {!isMarketing && !isMinimal && isAuthenticated && <AppBar />}
@@ -71,39 +87,102 @@ function AppRoutes() {
         <Route path="/" element={<Landing />} />
         <Route path="/auth" element={<Auth />} />
         <Route path="/lab-info" element={<LabInfo />} />
-        <Route path="/subscribe" element={
-          <ProtectedRoute><Subscribe /></ProtectedRoute>
-        } />
-        <Route path="/dashboard" element={
-          <ProtectedRoute role="patient"><Dashboard /></ProtectedRoute>
-        } />
-        <Route path="/schedule" element={
-          <ProtectedRoute role="patient"><Schedule /></ProtectedRoute>
-        } />
-        <Route path="/profile" element={
-          <ProtectedRoute role="patient"><Profile /></ProtectedRoute>
-        } />
-        <Route path="/lab" element={
-          <ProtectedRoute role="lab"><LabDashboard /></ProtectedRoute>
-        } />
-        <Route path="/reports" element={
-          <ProtectedRoute role="patient"><Reports /></ProtectedRoute>
-        } />
-        <Route path="/reports/:reportId" element={
-          <ProtectedRoute role="patient"><ReportDetail /></ProtectedRoute>
-        } />
-        <Route path="/lab/reports" element={
-          <ProtectedRoute role="lab"><LabReports /></ProtectedRoute>
-        } />
-        <Route path="/lab/reports/:reportId" element={
-          <ProtectedRoute role="lab"><LabReportDetail /></ProtectedRoute>
-        } />
-        <Route path="/orders" element={
-          <ProtectedRoute role="patient"><Orders /></ProtectedRoute>
-        } />
-        <Route path="/orders/:orderId" element={
-          <ProtectedRoute role="patient"><OrderDetail /></ProtectedRoute>
-        } />
+        <Route
+          path="/subscribe"
+          element={
+            <ProtectedRoute role="patient">
+              <Subscribe />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute role="patient">
+              <Dashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/schedule"
+          element={
+            <ProtectedRoute role="patient">
+              <Schedule />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute role="patient">
+              <Profile />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/lab"
+          element={
+            <ProtectedRoute role="lab">
+              <LabDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reports"
+          element={
+            <ProtectedRoute role="patient">
+              <Reports />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reports/:reportId"
+          element={
+            <ProtectedRoute role="patient">
+              <ReportDetail />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/lab/reports"
+          element={
+            <ProtectedRoute role="lab">
+              <LabReports />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/lab/reports/:reportId"
+          element={
+            <ProtectedRoute role="lab">
+              <LabReportDetail />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/orders"
+          element={
+            <ProtectedRoute role="patient">
+              <Orders />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/orders/:orderId"
+          element={
+            <ProtectedRoute role="patient">
+              <OrderDetail />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute role="admin">
+              <AdminDashboard />
+            </ProtectedRoute>
+          }
+        />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </>

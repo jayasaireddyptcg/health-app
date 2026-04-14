@@ -62,14 +62,30 @@ async def seed():
         for i, ld in enumerate(LABS):
             lu = User(email=f"lab{i+1}@pranahealth.in", password_hash=hash_pw("lab12345"), name=f"{ld['name']} Admin", role=Role.LAB, city=ld["city"])
             db.add(lu); await db.flush()
-            lab = Lab(user_id=lu.id, is_verified=True, **ld)
+            lab_row = {**ld, "booking_lab_fee_inr": float(600 + i * 50)}
+            lab = Lab(user_id=lu.id, is_verified=True, **lab_row)
             db.add(lab); await db.flush()
             lab_entities.append(lab)
             print(f"✓ Lab: {lab.name} ({lab.city})")
         print(f"  Lab login: lab1@pranahealth.in / lab12345")
 
         # Completed order + report
-        order = Order(order_no="PH-00001", patient_id=patient.id, lab_id=lab_entities[0].id, sub_id=sub.id, status=OrderStatus.COMPLETED, draw_type=DrawType.LAB_VISIT, preferred_date=date(2026,3,18), preferred_time="8:00-9:00 AM", city="Mumbai", collected_at=datetime(2026,3,18,8,45), completed_at=datetime(2026,3,20,14,5))
+        order = Order(
+            order_no="PH-00001",
+            patient_id=patient.id,
+            lab_id=lab_entities[0].id,
+            sub_id=sub.id,
+            status=OrderStatus.COMPLETED,
+            draw_type=DrawType.LAB_VISIT,
+            preferred_date=date(2026, 3, 18),
+            preferred_time="8:00-9:00 AM",
+            city="Mumbai",
+            platform_fee_inr=199.0,
+            lab_fee_inr=600.0,
+            payment_status="paid",
+            collected_at=datetime(2026, 3, 18, 8, 45),
+            completed_at=datetime(2026, 3, 20, 14, 5),
+        )
         db.add(order); await db.flush()
 
         report = Report(order_id=order.id, patient_id=patient.id, ai_status="done", prana_score=72, bio_age=29, grade="B+", ai_model="gemini-2.0-flash",
@@ -90,7 +106,21 @@ async def seed():
             db.add(p); await db.flush()
             ps = Subscription(user_id=p.id, plan=Plan.ANNUAL, status=SubStatus.ACTIVE, amount=1999, starts_at=datetime.utcnow(), expires_at=datetime.utcnow()+timedelta(days=365), draws_total=1, draws_used=1)
             db.add(ps); await db.flush()
-            db.add(Order(order_no=f"PH-{10000+i+2:05d}", patient_id=p.id, lab_id=lab_entities[0].id, sub_id=ps.id, status=st, preferred_date=date(2026,3,20+i), preferred_time="8:00-9:00 AM", city="Mumbai"))
+            db.add(
+                Order(
+                    order_no=f"PH-{10000 + i + 2:05d}",
+                    patient_id=p.id,
+                    lab_id=lab_entities[0].id,
+                    sub_id=ps.id,
+                    status=st,
+                    preferred_date=date(2026, 3, 20 + i),
+                    preferred_time="8:00-9:00 AM",
+                    city="Mumbai",
+                    platform_fee_inr=199.0,
+                    lab_fee_inr=650.0,
+                    payment_status="paid",
+                )
+            )
 
         # Admin
         db.add(User(email="admin@pranahealth.in", password_hash=hash_pw("admin1234"), name="Admin", role=Role.ADMIN))
