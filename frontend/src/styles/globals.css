@@ -1,0 +1,178 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --plum: #381932;
+  --plum-mid: #5a2848;
+  --plum-light: #7a3d63;
+  --milk: #fff3e6;
+  --milk-dim: #e8ddd0;
+  --gold: #c9a96e;
+  --ink: #1a0e14;
+}
+
+body {
+  margin: 0;
+  background: #FFF3E6;
+  color: #381932;
+  font-family: 'Outfit', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Scroll-driven animation utilities (no design token changes). */
+.prana-reveal {
+  opacity: 0;
+  translate: 0 40px;
+  transition:
+    opacity 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    translate 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.prana-reveal.is-revealed {
+  opacity: 1;
+  translate: 0 0;
+}
+
+/* Apply only while actively animating. JS toggles `prana-is-animating`. */
+.prana-is-animating {
+  will-change: transform, opacity;
+}
+
+/* Stagger support: when the container gets revealed, children get delayed. */
+.prana-stagger-item {
+  transition-delay: 0ms;
+}
+
+.is-stagger-revealed .prana-stagger-item {
+  transition-delay: calc(var(--stagger-index, 0) * var(--stagger-step, 70ms));
+}
+
+/* Parallax layers: translated via JS on scroll. */
+.prana-parallax-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.prana-parallax-layer.is-animating {
+  will-change: transform;
+}
+
+/* Sticky header transition (JS toggles `is-scrolled`). */
+.prana-header {
+  background: var(--plum);
+  color: var(--milk);
+  transition:
+    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    backdrop-filter 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.prana-header.is-scrolled {
+  background: rgba(56, 25, 50, 0.88);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 4px 16px rgba(0,0,0,0.1);
+  backdrop-filter: blur(18px);
+}
+
+.prana-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0%;
+  background: var(--gold);
+  z-index: 60;
+  pointer-events: none;
+}
+
+.prana-btn-primary {
+  background: var(--gold);
+  color: var(--plum);
+  border-radius: 9999px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+}
+
+.prana-btn-outline {
+  background: transparent;
+  border: 1px solid var(--plum-light);
+  color: var(--plum);
+  border-radius: 9999px;
+}
+
+.prana-card-light {
+  background: #fff;
+  border: 1px solid var(--milk-dim);
+  color: var(--ink);
+}
+
+.prana-card-dark {
+  background: var(--plum-mid);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--milk);
+}
+
+.prana-pill {
+  border: 1px solid currentColor;
+  border-radius: 9999px;
+  padding: 2px 12px;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.prana-divider {
+  border-color: var(--milk-dim);
+}
+
+.prana-split-block {
+  position: relative;
+  overflow: hidden;
+}
+
+.prana-split-block::before,
+.prana-split-block::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.prana-split-block::before {
+  background: var(--plum);
+  clip-path: polygon(0 0, 100% 0, 100% 45%, 0 60%);
+}
+
+.prana-split-block::after {
+  background: var(--milk);
+  clip-path: polygon(0 60%, 100% 45%, 100% 100%, 0 100%);
+}
+
+.prana-split-badge {
+  border-radius: 9999px;
+  background: var(--ink);
+  color: var(--milk);
+}
+
+/* Prefers reduced motion: show everything and disable motion. */
+@media (prefers-reduced-motion: reduce) {
+  .prana-reveal {
+    opacity: 1;
+    translate: 0 0;
+    transition: none !important;
+  }
+
+  .prana-stagger-container .prana-stagger-item {
+    transition-delay: 0ms !important;
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  .prana-parallax-layer {
+    transform: none !important;
+  }
+}
